@@ -6,8 +6,26 @@ const assert = require('node:assert/strict');
 const StatsCollector = require('../src/stats-collector');
 const { percentile, summarize } = StatsCollector;
 
-const req = (url, duration, extra = {}) => ({ url, duration, resourceType: 'script', status: 200, failed: false, failure: null, bytes: 100, ...extra });
-const session = (userId, loadTime, extra = {}) => ({ userId, loadTime, settleTime: 10, totalTime: loadTime + 10, requests: [], navigation: { ttfb: 5 }, vitals: {}, ...extra });
+const req = (url, duration, extra = {}) => ({
+  url,
+  duration,
+  resourceType: 'script',
+  status: 200,
+  failed: false,
+  failure: null,
+  bytes: 100,
+  ...extra,
+});
+const session = (userId, loadTime, extra = {}) => ({
+  userId,
+  loadTime,
+  settleTime: 10,
+  totalTime: loadTime + 10,
+  requests: [],
+  navigation: { ttfb: 5 },
+  vitals: {},
+  ...extra,
+});
 
 test('percentile uses nearest rank', () => {
   const values = Array.from({ length: 100 }, (_, i) => i + 1);
@@ -67,7 +85,10 @@ test('slowest requests are bounded to TOP_N, sorted and honour excluded types', 
   requests.push(req('https://a.test/api', 9999, { resourceType: 'xhr' }));
   stats.processResult(session(1, 1, { requests }));
 
-  assert.deepEqual(stats.getSlowestRequests(10).map((r) => r.duration), [49, 48, 47]);
+  assert.deepEqual(
+    stats.getSlowestRequests(10).map((r) => r.duration),
+    [49, 48, 47],
+  );
   assert.equal(stats.slowest.length, 3);
 });
 
@@ -82,7 +103,9 @@ test('getSlowestRequests does not reorder internal state (no in-place sort)', ()
 test('aggregates average duration per URL ignoring query strings', () => {
   const stats = new StatsCollector({});
   stats.processResult(
-    session(1, 1, { requests: [req('https://a.test/app.js?v=1', 100), req('https://a.test/app.js?v=2', 300), req('https://a.test/b.js', 50)] }),
+    session(1, 1, {
+      requests: [req('https://a.test/app.js?v=1', 100), req('https://a.test/app.js?v=2', 300), req('https://a.test/b.js', 50)],
+    }),
   );
   const [top] = stats.getSlowestUrls(1);
   assert.equal(top.url, 'https://a.test/app.js');

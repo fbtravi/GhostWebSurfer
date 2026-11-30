@@ -46,14 +46,19 @@ test('supports several URLs, headed mode and quiet shortcut', () => {
 });
 
 test('parses think time, viewport, headers and cookies', () => {
-  const config = load(
-    ['--think-time', '100-300', '--viewport', '1280x720', '--header', 'X-Test: 1', '--cookie', 'a=b; c=d'],
-    { EXTRA_HEADERS: '{"X-Env":"2"}' },
-  );
+  const config = load(['--think-time', '100-300', '--viewport', '1280x720', '--header', 'X-Test: 1', '--cookie', 'a=b; c=d'], {
+    EXTRA_HEADERS: '{"X-Env":"2"}',
+  });
   assert.deepEqual(config.THINK_TIME, { min: 100, max: 300 });
   assert.deepEqual(config.VIEWPORT, { width: 1280, height: 720 });
   assert.deepEqual(config.EXTRA_HEADERS, { 'X-Env': '2', 'X-Test': '1' });
-  assert.deepEqual(config.COOKIES.map((c) => [c.name, c.value]), [['a', 'b'], ['c', 'd']]);
+  assert.deepEqual(
+    config.COOKIES.map((c) => [c.name, c.value]),
+    [
+      ['a', 'b'],
+      ['c', 'd'],
+    ],
+  );
 });
 
 test('an explicit LOG_FILE disables the timestamped name; report files share its base', () => {
@@ -68,9 +73,21 @@ test('network throttling is chromium only', () => {
 });
 
 test('redactConfig never leaks secrets', () => {
-  const config = load(['--basic-auth', 'bob:s3cret', '--header', 'Authorization: Bearer abc', '--cookie', 'sid=topsecret', '--proxy', 'http://u:pw@proxy.test:3128'], {
-    INFLUX_TOKEN: 'tok123',
-  });
+  const config = load(
+    [
+      '--basic-auth',
+      'bob:s3cret',
+      '--header',
+      'Authorization: Bearer abc',
+      '--cookie',
+      'sid=topsecret',
+      '--proxy',
+      'http://u:pw@proxy.test:3128',
+    ],
+    {
+      INFLUX_TOKEN: 'tok123',
+    },
+  );
   const dump = JSON.stringify(redactConfig(config));
   for (const secret of ['s3cret', 'Bearer abc', 'topsecret', 'pw@', 'tok123']) assert.ok(!dump.includes(secret), `${secret} leaked`);
   assert.ok(dump.includes('Authorization'));

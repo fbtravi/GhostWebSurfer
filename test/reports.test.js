@@ -13,7 +13,12 @@ const { buildReport, formatSummary, toCsv, toHtml, writeReports } = require('../
 const { formatUserEntry, displayUrl } = require('../src/logger');
 const { toPrometheus, toStatsd, toInflux, exportMetrics } = require('../src/metrics-export');
 
-const config = loadConfig({ argv: ['--url', 'https://example.test', '--basic-auth', 'u:topsecret'], env: {}, now: new Date(2025, 0, 1), cwd: os.tmpdir() });
+const config = loadConfig({
+  argv: ['--url', 'https://example.test', '--basic-auth', 'u:topsecret'],
+  env: {},
+  now: new Date(2025, 0, 1),
+  cwd: os.tmpdir(),
+});
 
 const sampleResult = (userId, error) => ({
   userId,
@@ -29,8 +34,26 @@ const sampleResult = (userId, error) => ({
   startedAt: '2025-01-01T00:00:00.000Z',
   finishedAt: '2025-01-01T00:00:04.000Z',
   requests: [
-    { url: 'https://example.test/a.js?v=1&token=abc', method: 'GET', resourceType: 'script', duration: 300, status: 200, failed: false, failure: null, bytes: 2048 },
-    { url: 'https://cdn.test/b.png', method: 'GET', resourceType: 'image', duration: 90, status: null, failed: true, failure: 'net::ERR_FAILED', bytes: null },
+    {
+      url: 'https://example.test/a.js?v=1&token=abc',
+      method: 'GET',
+      resourceType: 'script',
+      duration: 300,
+      status: 200,
+      failed: false,
+      failure: null,
+      bytes: 2048,
+    },
+    {
+      url: 'https://cdn.test/b.png',
+      method: 'GET',
+      resourceType: 'image',
+      duration: 90,
+      status: null,
+      failed: true,
+      failure: 'net::ERR_FAILED',
+      bytes: null,
+    },
   ],
   ...(error ? { error: new Error('HTTP 503, "bad"'), errorType: 'http' } : {}),
 });
@@ -92,7 +115,10 @@ test('writeReports writes the requested formats next to the log', () => {
   const stats = new StatsCollector(cfg);
   stats.processResult(sampleResult(1));
   const files = writeReports(buildReport({ config: cfg, stats, durationSeconds: '1' }), cfg);
-  assert.deepEqual(files.map((f) => path.extname(f)), ['.json', '.csv', '.html']);
+  assert.deepEqual(
+    files.map((f) => path.extname(f)),
+    ['.json', '.csv', '.html'],
+  );
   assert.equal(JSON.parse(fs.readFileSync(files[0], 'utf8')).overall.successCount, 1);
   fs.rmSync(dir, { recursive: true });
 });

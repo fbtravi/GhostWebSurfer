@@ -25,9 +25,15 @@ test('buildScenarios prepends a goto step and validates input', () => {
 
 test('buildScenarios reads scenario files (array or {scenarios})', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gws-'));
-  fs.writeFileSync(path.join(dir, 's.json'), JSON.stringify({ scenarios: ['https://a.test', { name: 'b', url: 'https://b.test', weight: 3, steps: [{ action: 'wait', ms: 10 }] }] }));
+  fs.writeFileSync(
+    path.join(dir, 's.json'),
+    JSON.stringify({ scenarios: ['https://a.test', { name: 'b', url: 'https://b.test', weight: 3, steps: [{ action: 'wait', ms: 10 }] }] }),
+  );
   const scenarios = buildScenarios({ file: 's.json', baseDir: dir });
-  assert.deepEqual(scenarios.map((s) => s.name), ['https://a.test', 'b']);
+  assert.deepEqual(
+    scenarios.map((s) => s.name),
+    ['https://a.test', 'b'],
+  );
   assert.equal(scenarios[1].steps.length, 2);
   assert.throws(() => buildScenarios({ file: 'missing.json', baseDir: dir }), /Cannot read scenario file/);
   fs.rmSync(dir, { recursive: true });
@@ -78,7 +84,16 @@ test('thresholds flag error rate, p95 and regressions', () => {
 
 test('BrowserPool spreads users and relaunches crashed browsers', async () => {
   let launches = 0;
-  const makeBrowser = () => ({ id: ++launches, connected: true, isConnected() { return this.connected; }, async close() { this.connected = false; } });
+  const makeBrowser = () => ({
+    id: ++launches,
+    connected: true,
+    isConnected() {
+      return this.connected;
+    },
+    async close() {
+      this.connected = false;
+    },
+  });
   const pool = new BrowserPool({ BROWSER_INSTANCES: 2 }, { launch: async () => makeBrowser() });
   await pool.start();
   assert.equal(launches, 2);
@@ -99,7 +114,11 @@ test('BrowserPool spreads users and relaunches crashed browsers', async () => {
 });
 
 test('launch options: proxy credentials and stealth are opt-in', () => {
-  assert.deepEqual(parseProxy('http://bob:p%40ss@proxy.test:3128'), { server: 'http://proxy.test:3128', username: 'bob', password: 'p@ss' });
+  assert.deepEqual(parseProxy('http://bob:p%40ss@proxy.test:3128'), {
+    server: 'http://proxy.test:3128',
+    username: 'bob',
+    password: 'p@ss',
+  });
   const base = { BROWSER: 'chromium', BROWSER_ARGS: ['--x'], HEADLESS: true, STEALTH: false, PROXY_SERVER: null };
   assert.deepEqual(buildLaunchOptions(base).args, ['--x']);
   assert.ok(buildLaunchOptions({ ...base, STEALTH: true }).args.includes('--disable-blink-features=AutomationControlled'));

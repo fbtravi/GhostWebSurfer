@@ -89,8 +89,7 @@ const CLI_OPTIONS = {
 };
 for (const setting of SETTINGS) {
   if (!setting.flag || CLI_OPTIONS[setting.flag]) continue;
-  CLI_OPTIONS[setting.flag] =
-    setting.type === 'bool' ? { type: 'boolean' } : { type: 'string', multiple: setting.type === 'list' };
+  CLI_OPTIONS[setting.flag] = setting.type === 'bool' ? { type: 'boolean' } : { type: 'string', multiple: setting.type === 'list' };
 }
 
 const USAGE = `GhostWebSurfer - simulate concurrent real-browser users with Playwright

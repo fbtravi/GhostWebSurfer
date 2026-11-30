@@ -42,7 +42,16 @@ function fmtBytes(bytes) {
  * Builds the machine-readable report of a run. Secrets are never included.
  * @param {{config: object, stats: import('./stats-collector'), durationSeconds: number, interrupted?: boolean, resources?: object, warnings?: string[], comparison?: object|null, thresholds?: object|null}} input
  */
-function buildReport({ config, stats, durationSeconds, interrupted = false, resources = null, warnings = [], comparison = null, thresholds = null }) {
+function buildReport({
+  config,
+  stats,
+  durationSeconds,
+  interrupted = false,
+  resources = null,
+  warnings = [],
+  comparison = null,
+  thresholds = null,
+}) {
   const topN = config.TOP_N || 10;
   return {
     schemaVersion: 1,
@@ -192,7 +201,17 @@ function table(headers, rows) {
  */
 function toHtml(report) {
   const { overall: o } = report;
-  const stat = (name, s) => [name, s.count, fmtMs(s.min), fmtMs(s.median), fmtMs(s.mean), fmtMs(s.p90), fmtMs(s.p95), fmtMs(s.p99), fmtMs(s.max)];
+  const stat = (name, s) => [
+    name,
+    s.count,
+    fmtMs(s.min),
+    fmtMs(s.median),
+    fmtMs(s.mean),
+    fmtMs(s.p90),
+    fmtMs(s.p95),
+    fmtMs(s.p99),
+    fmtMs(s.max),
+  ];
   const timingRows = [
     stat('Page load', o.loadTime),
     stat('TTFB', o.ttfb),
@@ -226,17 +245,41 @@ ${table(['Metric', 'Samples', 'min', 'median', 'mean', 'p90', 'p95', 'p99', 'max
 <h2>Status codes</h2>
 ${table(['Status', 'Requests'], Object.entries(o.statusCodes))}
 <h2>Resource types</h2>
-${table(['Type', 'Requests', 'Bytes'], Object.entries(o.resourceTypes).map(([t, s]) => [t, s.count, fmtBytes(s.bytes)]))}
+${table(
+  ['Type', 'Requests', 'Bytes'],
+  Object.entries(o.resourceTypes).map(([t, s]) => [t, s.count, fmtBytes(s.bytes)]),
+)}
 <h2>Errors by type</h2>
 ${table(['Type', 'Sessions'], Object.entries(o.errorsByType))}
 <h2>Slowest requests</h2>
-${table(['Duration', 'Status', 'URL'], report.slowestRequests.map((r) => [fmtMs(r.duration), r.status ?? 'n/a', r.url]))}
+${table(
+  ['Duration', 'Status', 'URL'],
+  report.slowestRequests.map((r) => [fmtMs(r.duration), r.status ?? 'n/a', r.url]),
+)}
 <h2>Slowest URLs (average)</h2>
-${table(['Avg', 'Max', 'Count', 'URL'], report.slowestUrls.map((u) => [fmtMs(u.avgDuration), fmtMs(u.maxDuration), u.count, u.url]))}
+${table(
+  ['Avg', 'Max', 'Count', 'URL'],
+  report.slowestUrls.map((u) => [fmtMs(u.avgDuration), fmtMs(u.maxDuration), u.count, u.url]),
+)}
 <h2>Top domains</h2>
-${table(['Domain', 'Requests'], report.topDomains.map((d) => [d.domain, d.count]))}
+${table(
+  ['Domain', 'Requests'],
+  report.topDomains.map((d) => [d.domain, d.count]),
+)}
 <h2>Sessions</h2>
-${table(['User', 'Iter', 'URL', 'Status', 'Result', 'Load', 'TTFB', 'Requests'], report.sessions.map((s) => [s.userId, s.iteration, s.url, s.status ?? 'n/a', s.ok ? 'ok' : `${s.errorType}: ${s.error}`, fmtMs(s.loadTime), fmtMs(s.ttfb), s.requests]))}
+${table(
+  ['User', 'Iter', 'URL', 'Status', 'Result', 'Load', 'TTFB', 'Requests'],
+  report.sessions.map((s) => [
+    s.userId,
+    s.iteration,
+    s.url,
+    s.status ?? 'n/a',
+    s.ok ? 'ok' : `${s.errorType}: ${s.error}`,
+    fmtMs(s.loadTime),
+    fmtMs(s.ttfb),
+    s.requests,
+  ]),
+)}
 ${report.warnings.length ? `<h2>Warnings</h2><ul>${report.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` : ''}
 ${report.thresholds && !report.thresholds.passed ? `<h2>Threshold violations</h2><ul>${report.thresholds.violations.map((v) => `<li class="bad">${escapeHtml(v)}</li>`).join('')}</ul>` : ''}
 </body></html>

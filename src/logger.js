@@ -34,9 +34,13 @@ function formatUserEntry(result, { maxUrl = 0 } = {}) {
 
   if (!error) {
     const nav = result.navigation || {};
-    const detail = [nav.ttfb != null && `TTFB ${fmtMs(nav.ttfb)}`, nav.domContentLoaded && `DOMContentLoaded ${fmtMs(nav.domContentLoaded)}`].filter(Boolean);
+    const detail = [
+      nav.ttfb != null && `TTFB ${fmtMs(nav.ttfb)}`,
+      nav.domContentLoaded && `DOMContentLoaded ${fmtMs(nav.domContentLoaded)}`,
+    ].filter(Boolean);
     lines.push(`Page Load Time: ${(loadTime / 1000).toFixed(3)}s${detail.length ? ` (${detail.join(', ')})` : ''}`);
-    if (result.settleTime != null) lines.push(`Settle Time: ${(result.settleTime / 1000).toFixed(3)}s (waits after load, not part of load time)`);
+    if (result.settleTime != null)
+      lines.push(`Settle Time: ${(result.settleTime / 1000).toFixed(3)}s (waits after load, not part of load time)`);
     if (result.totalTime != null) lines.push(`Total Session Time: ${(result.totalTime / 1000).toFixed(3)}s`);
     const v = result.vitals;
     if (v && (v.fcp != null || v.lcp != null)) {

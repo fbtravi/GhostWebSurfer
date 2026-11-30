@@ -22,7 +22,11 @@ function classifyError(error) {
     return 'dns';
   }
   if (/ERR_CERT|ERR_SSL|SSL_ERROR|SEC_ERROR|certificate|\bTLS\b/i.test(message)) return 'tls';
-  if (/Target (page, context or browser|crashed)|browser has been closed|Browser closed|Page crashed|Connection closed|has been closed/i.test(message)) {
+  if (
+    /Target (page, context or browser|crashed)|browser has been closed|Browser closed|Page crashed|Connection closed|has been closed/i.test(
+      message,
+    )
+  ) {
     return 'browser-crash';
   }
   if (error.name === 'TimeoutError' || /Timeout \d+ms exceeded|timed out/i.test(message)) return 'timeout';

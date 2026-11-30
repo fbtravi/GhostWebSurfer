@@ -13,7 +13,7 @@
     "README.md"
   ],
   "engines": {
-    "node": ">=18.3"
+    "node": ">=20"
   },
   "scripts": {
     "start": "node bin/cli.js",
@@ -22,7 +22,15 @@
     "test": "node --test test/*.test.js",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prepare": "husky || true"
+  },
+  "lint-staged": {
+    "*.js": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml}": "prettier --write"
   },
   "keywords": [
     "playwright",
@@ -45,6 +53,14 @@
     "blessed-contrib": "^4.11.0",
     "cli-progress": "^3.12.0",
     "p-limit": "^3.1.0",
-    "playwright": "1.53.2"
+    "playwright": "1.63.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "^3.10.1"
   }
 }
