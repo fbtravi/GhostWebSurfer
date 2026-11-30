@@ -1,36 +1,40 @@
 # GhostWebSurfer Dockerfile
-# Multi-stage build for optimized image size
+# Two stages: `deps` installs production dependencies, `runtime` only copies what is needed to run.
+# The image tag MUST match the exact "playwright" version in package.json, otherwise the
+# bundled browsers do not match the library ("Executable doesn't exist").
+ARG PLAYWRIGHT_VERSION=1.63.0
 
-FROM mcr.microsoft.com/playwright:v1.44.0-jammy AS base
-
-# Set working directory
+FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy AS deps
 WORKDIR /app
+COPY package.json package-lock.json ./
+# Browsers already ship with the base image, so lifecycle scripts are not needed.
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
-# Install Node.js dependencies
-COPY package*.json ./
-RUN npm install --omit=dev && npm cache clean --force
+FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy AS runtime
+ARG PLAYWRIGHT_VERSION
+LABEL org.opencontainers.image.title="GhostWebSurfer" \
+      org.opencontainers.image.description="Simulate concurrent real-browser users and collect performance metrics" \
+      org.opencontainers.image.source="https://github.com/fbtravi/GhostWebSurfer" \
+      org.opencontainers.image.licenses="ISC" \
+      io.ghostwebsurfer.playwright-version="${PLAYWRIGHT_VERSION}"
 
-# Copy application code
-COPY . .
+WORKDIR /app
+ENV NODE_ENV=production \
+    OUTPUT_DIR=/app/output
 
-# Create output directory for logs
-RUN mkdir -p /app/output
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./
+COPY bin ./bin
+COPY src ./src
 
-# Set environment variables with defaults
-ENV TARGET_URL=https://google.com/ \
-    TOTAL_USERS=5 \
-    CONCURRENCY=5 \
-    WAIT_MS=2000 \
-    LOG_FILE=/app/output/output-log.txt \
-    PAGE_LOAD_TIMEOUT_MS=60000 \
-    OUTPUT_MODE=file \
-    NODE_ENV=production
-
-# Run as non-root user for security
+RUN mkdir -p /app/output && chown -R pwuser:pwuser /app/output
 USER pwuser
-
-# Volume for output logs
 VOLUME ["/app/output"]
 
-# Default command
-CMD ["node", "simulate-users.js"]
+# Verifies that the installed Playwright library can find its bundled browser.
+HEALTHCHECK --interval=1m --timeout=10s --start-period=10s \
+  CMD node -e "const p=require('playwright');process.exit(require('fs').existsSync(p.chromium.executablePath())?0:1)"
+
+# Arguments passed to `docker run <image> ...` are forwarded to the CLI (e.g. --url, --users).
+ENTRYPOINT ["node", "bin/cli.js"]
+CMD []

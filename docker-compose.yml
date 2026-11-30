@@ -1,64 +1,56 @@
-version: '3.8'
+x-ghostwebsurfer: &ghostwebsurfer
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: ghostwebsurfer:latest
+  environment: &environment
+    TARGET_URL: ${TARGET_URL:-https://google.com/}
+    TOTAL_USERS: ${TOTAL_USERS:-5}
+    CONCURRENCY: ${CONCURRENCY:-5}
+    WAIT_MS: ${WAIT_MS:-2000}
+    PAGE_LOAD_TIMEOUT_MS: ${PAGE_LOAD_TIMEOUT_MS:-60000}
+    REPORT_FORMAT: ${REPORT_FORMAT:-}
+    OUTPUT_DIR: /app/output
+  volumes:
+    - ./output:/app/output
+  # Playwright's recommended hardening instead of seccomp:unconfined.
+  # https://playwright.dev/docs/docker#seccomp-profile
+  security_opt:
+    - seccomp=./docker/seccomp_profile.json
+  # Chromium recommendation; avoids relying on an oversized shm_size.
+  ipc: host
+  # Run as your own user so ./output stays writable: GWS_USER=$(id -u):$(id -g) docker compose up
+  user: ${GWS_USER:-pwuser}
+  # `deploy.resources` is ignored outside Swarm by some setups, so plain limits are set too.
+  cpus: 2
+  mem_limit: 4g
+  deploy:
+    resources:
+      limits:
+        cpus: '2'
+        memory: 4G
+      reservations:
+        cpus: '1'
+        memory: 2G
 
 services:
   ghostwebsurfer:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    <<: *ghostwebsurfer
     container_name: ghostwebsurfer
     environment:
-      # Override these values as needed
-      - TARGET_URL=${TARGET_URL:-https://google.com/}
-      - TOTAL_USERS=${TOTAL_USERS:-5}
-      - CONCURRENCY=${CONCURRENCY:-5}
-      - WAIT_MS=${WAIT_MS:-2000}
-      - LOG_FILE=/app/output/output-log.txt
-      - PAGE_LOAD_TIMEOUT_MS=${PAGE_LOAD_TIMEOUT_MS:-60000}
-      - OUTPUT_MODE=${OUTPUT_MODE:-file}
-    volumes:
-      # Mount output directory to persist logs
-      - ./output:/app/output
-    # Security options
-    security_opt:
-      - seccomp:unconfined
-    # Increase shared memory for Chrome/Chromium
-    shm_size: '2gb'
-    # Resource limits (adjust as needed)
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 4G
-        reservations:
-          cpus: '1'
-          memory: 2G
+      <<: *environment
+      OUTPUT_MODE: ${OUTPUT_MODE:-file}
+      LOG_FILE: ${LOG_FILE:-}
 
-  # Dashboard mode service (run separately)
+  # Dashboard mode (run separately with: docker compose --profile dashboard up ghostwebsurfer-dashboard)
   ghostwebsurfer-dashboard:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    <<: *ghostwebsurfer
     container_name: ghostwebsurfer-dashboard
     environment:
-      - TARGET_URL=${TARGET_URL:-https://google.com/}
-      - TOTAL_USERS=${TOTAL_USERS:-5}
-      - CONCURRENCY=${CONCURRENCY:-5}
-      - WAIT_MS=${WAIT_MS:-2000}
-      - PAGE_LOAD_TIMEOUT_MS=${PAGE_LOAD_TIMEOUT_MS:-60000}
-      - OUTPUT_MODE=dashboard
-    # TTY and stdin for interactive dashboard
+      <<: *environment
+      OUTPUT_MODE: dashboard
+      LOG_FILE: ${LOG_FILE:-}
     tty: true
     stdin_open: true
-    security_opt:
-      - seccomp:unconfined
-    shm_size: '2gb'
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 4G
-        reservations:
-          cpus: '1'
-          memory: 2G
     profiles:
       - dashboard
