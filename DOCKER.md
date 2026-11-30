@@ -1,342 +1,120 @@
-# Docker Guide for GhostWebSurfer
+# Docker Guide
 
-## Quick Start
+This guide only covers running GhostWebSurfer in containers. For all options see the [README](README.md) or run
+`docker run --rm ghostwebsurfer:latest --help`.
 
-### Build the Image
+## Image
+
+The image is built on the official Playwright image. Its tag **must** match the exact `playwright` version in
+`package.json` (the `PLAYWRIGHT_VERSION` build argument in the [Dockerfile](Dockerfile)); `test/project.test.js` enforces this.
 
 ```bash
-docker build -t ghostwebsurfer:latest .
+make docker-build                # or: docker build -t ghostwebsurfer:latest .
+docker build --build-arg PLAYWRIGHT_VERSION=1.63.0 -t ghostwebsurfer:latest .
 ```
 
-### Run with Docker Compose
+- Two stages: `deps` (`npm ci --omit=dev`) and `runtime` (only `node_modules`, `bin/` and `src/`).
+- The entrypoint is `node bin/cli.js`, so **everything after the image name is passed to the CLI**.
+- Runs as the non-root `pwuser`, output volume at `/app/output` (`OUTPUT_DIR`).
+- `HEALTHCHECK` verifies that the bundled Chromium is where the installed Playwright expects it.
+
+## Running
+
+### Docker CLI
 
 ```bash
-# Run in file mode (default)
-docker-compose up
+docker run --rm --ipc=host \
+  --security-opt seccomp=docker/seccomp_profile.json \
+  --user "$(id -u):$(id -g)" \
+  -v "$PWD/output:/app/output" \
+  ghostwebsurfer:latest --url https://example.com --users 10 --concurrency 5 --format json,html
 
-# Run in dashboard mode
-docker-compose --profile dashboard up ghostwebsurfer-dashboard
-
-# Run in background
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Stop
-docker-compose down
+# Dashboard (interactive terminal)
+docker run --rm -it --ipc=host --security-opt seccomp=docker/seccomp_profile.json \
+  --user "$(id -u):$(id -g)" ghostwebsurfer:latest --url https://example.com --mode dashboard
 ```
 
-### Run with Docker CLI
+Environment variables work too (`-e TARGET_URL=... -e TOTAL_USERS=10`); CLI flags win over them.
+
+### Helper script
+
+[`docker-run.sh`](docker-run.sh) wraps the command above. It builds the image if it is missing, resolves relative and
+absolute output directories, forwards `WAIT_MS` / `PAGE_LOAD_TIMEOUT_MS`, runs as your user and returns the
+container exit code. Everything after `--` goes to the CLI.
 
 ```bash
-# Basic run
-docker run --rm \
-  --security-opt seccomp=unconfined \
-  --shm-size=2gb \
-  -v $(pwd)/output:/app/output \
-  ghostwebsurfer:latest
-
-# Custom configuration
-docker run --rm \
-  --security-opt seccomp=unconfined \
-  --shm-size=2gb \
-  -e TARGET_URL=https://example.com \
-  -e TOTAL_USERS=10 \
-  -e CONCURRENCY=5 \
-  -e WAIT_MS=3000 \
-  -v $(pwd)/output:/app/output \
-  ghostwebsurfer:latest
-
-# Dashboard mode
-docker run --rm -it \
-  --security-opt seccomp=unconfined \
-  --shm-size=2gb \
-  -e OUTPUT_MODE=dashboard \
-  -e TARGET_URL=https://example.com \
-  ghostwebsurfer:latest
-```
-
-## Using the Helper Script
-
-The `docker-run.sh` script simplifies running GhostWebSurfer with Docker:
-
-```bash
-# Make it executable (first time only)
-chmod +x docker-run.sh
-
-# Run with URL
-./docker-run.sh -u https://example.com
-
-# Run with multiple users
-./docker-run.sh -u https://example.com -n 10 -c 5
-
-# Dashboard mode
+./docker-run.sh -u https://example.com -n 10 -c 3
 ./docker-run.sh -d -u https://example.com
-
-# Custom output directory
-./docker-run.sh -u https://example.com -o ./my-results
-
-# Full example
-./docker-run.sh \
-  --url https://example.com \
-  --users 20 \
-  --concurrency 5 \
-  --output ./results
-
-# View help
-./docker-run.sh --help
+./docker-run.sh -u https://example.com -o /tmp/results -- --format json,html --max-p95 3000
 ```
 
-## Environment Variables
-
-All configuration can be done via environment variables:
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `TARGET_URL` | `https://google.com/` | URL to test |
-| `TOTAL_USERS` | `5` | Number of users to simulate |
-| `CONCURRENCY` | `5` | Max concurrent users |
-| `WAIT_MS` | `2000` | Wait time after page load (ms) |
-| `LOG_FILE` | `/app/output/output-log.txt` | Log file path |
-| `PAGE_LOAD_TIMEOUT_MS` | `60000` | Page load timeout |
-| `OUTPUT_MODE` | `file` | `file` or `dashboard` |
-
-### Using .env File
+### Docker Compose
 
 ```bash
-# Copy the example file
-cp .env.docker .env
-
-# Edit with your settings
-nano .env
-
-# Run with docker-compose
-docker-compose --env-file .env up
+cp .env.example .env              # edit it
+GWS_USER=$(id -u):$(id -g) docker compose up ghostwebsurfer
+GWS_USER=$(id -u):$(id -g) docker compose --profile dashboard run --rm ghostwebsurfer-dashboard
 ```
 
-## Docker Compose Profiles
+Both services share one definition (YAML anchors). `make docker-run` / `make docker-dashboard` set `GWS_USER` for you.
+Compose passes `TARGET_URL`, `TOTAL_USERS`, `CONCURRENCY`, `WAIT_MS`, `PAGE_LOAD_TIMEOUT_MS`, `REPORT_FORMAT`,
+`OUTPUT_MODE` and `LOG_FILE` from your shell/`.env`; for any other option pass flags with `command:` or
+`docker compose run --rm ghostwebsurfer --users 10 --max-p95 3000`.
 
-### Default Profile (File Mode)
+## Security options
 
-```bash
-docker-compose up
-```
+`seccomp=unconfined` is not used. Chromium needs more syscalls than Docker's default profile allows, so the repository
+ships [Playwright's recommended seccomp profile](https://playwright.dev/docs/docker#seccomp-profile) in
+[`docker/seccomp_profile.json`](docker/seccomp_profile.json), together with `--ipc=host` (Chromium recommendation, avoids
+an oversized `shm_size`). If your platform cannot use the profile, `--cap-add SYS_ADMIN` is the fallback; use it only for
+sites you trust. Never run against untrusted websites without the sandbox profile.
 
-Runs simulation and saves results to `./output/output-log.txt`.
+## Resource limits
 
-### Dashboard Profile
-
-```bash
-docker-compose --profile dashboard up ghostwebsurfer-dashboard
-```
-
-Runs interactive terminal dashboard. Press `q` to exit.
-
-## Resource Limits
-
-By default, containers are configured with:
-- **CPU Limit**: 2 cores
-- **Memory Limit**: 4GB
-- **Memory Reservation**: 2GB
-- **Shared Memory**: 2GB
-
-Adjust these in `docker-compose.yml` if needed:
-
-```yaml
-deploy:
-  resources:
-    limits:
-      cpus: '4'      # Increase for more performance
-      memory: 8G
-    reservations:
-      cpus: '2'
-      memory: 4G
-```
+Compose sets `cpus: 2` / `mem_limit: 4g` (plus `deploy.resources` for Swarm). A single Chromium per 1-2 concurrent users is
+a good rule of thumb: when `CONCURRENCY` exceeds twice the available cores GhostWebSurfer warns that the load generator
+may skew the timings, and the report includes CPU/memory samples of the load generator. Use `--browser-instances` to
+spread users over several browser processes.
 
 ## Troubleshooting
 
-### Chromium Crashes
+| Problem                             | Fix                                                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `Executable doesn't exist`          | Image tag and `playwright` version differ. Rebuild with matching `PLAYWRIGHT_VERSION`.                               |
+| Chromium crashes / `Target crashed` | Use `--ipc=host` (or `--shm-size=2gb`) and the seccomp profile; reduce `CONCURRENCY`. Crashes are retried once.      |
+| `EACCES` writing to `/app/output`   | Run with `--user "$(id -u):$(id -g)"` (or `GWS_USER`), or make the host directory writable.                          |
+| Volume is empty on macOS            | Mount a directory inside a path shared with Docker (e.g. under your home directory), not `/tmp` on some VM runtimes. |
+| Container exits immediately         | Check `docker compose logs`; invalid configuration exits with code 2 and a message.                                  |
+| Cannot reach a service on your host | Use `host.docker.internal` (or `--network host` on Linux) instead of `localhost`.                                    |
 
-If Chromium crashes with errors like "Failed to launch chrome":
+## CI/CD
 
-```bash
-# Increase shared memory
-docker run --shm-size=4gb ...
-
-# Or use host IPC
-docker run --ipc=host ...
-```
-
-### Permission Issues
-
-If you see permission errors accessing the output directory:
-
-```bash
-# Create output directory with proper permissions
-mkdir -p ./output
-chmod 777 ./output
-```
-
-Or run container as your user:
-
-```bash
-docker run --user $(id -u):$(id -g) ...
-```
-
-### Container Exits Immediately
-
-Check logs for errors:
-
-```bash
-# Docker Compose
-docker-compose logs
-
-# Docker CLI
-docker logs <container-id>
-```
-
-Run interactively to see real-time output:
-
-```bash
-docker run --rm -it ghostwebsurfer:latest
-```
-
-### Slow Performance
-
-1. **Reduce concurrency**: Lower `CONCURRENCY` value
-2. **Increase resources**: Adjust CPU/memory limits
-3. **Use faster storage**: Ensure Docker uses fast disk
-4. **Disable analytics**: Set `EXCLUDE_RESOURCE_TYPES` appropriately
-
-## CI/CD Integration
-
-### GitHub Actions
-
-See `.github/workflows/docker-build.yml.example` for a complete CI/CD workflow.
-
-Basic example:
+The exit code is non-zero when thresholds are violated (`--max-error-rate`, `--max-p95`, `--max-regression`), so the container can gate a pipeline directly:
 
 ```yaml
-- name: Run load test
-  run: |
-    docker build -t ghostwebsurfer:test .
-    docker run --rm \
-      --security-opt seccomp=unconfined \
-      --shm-size=2gb \
-      -e TARGET_URL=${{ secrets.TEST_URL }} \
-      -e TOTAL_USERS=10 \
-      -v $(pwd)/output:/app/output \
-      ghostwebsurfer:test
-    
-- name: Upload results
-  uses: actions/upload-artifact@v3
-  with:
-    name: load-test-results
-    path: output/output-log.txt
+# GitHub Actions
+- run: |
+    docker run --rm --ipc=host --security-opt seccomp=docker/seccomp_profile.json \
+      -v "$PWD/output:/app/output" --user "$(id -u):$(id -g)" \
+      ghcr.io/fbtravi/ghostwebsurfer:latest \
+      --url https://staging.example.com --users 5 --max-p95 3000 --format json,html
+- uses: actions/upload-artifact@v4
+  with: { name: ghostwebsurfer-report, path: output/ }
 ```
 
-### GitLab CI
-
 ```yaml
+# GitLab CI
 load-test:
-  image: docker:latest
-  services:
-    - docker:dind
-  script:
-    - docker build -t ghostwebsurfer:test .
-    - docker run --rm
-        --security-opt seccomp=unconfined
-        --shm-size=2gb
-        -e TARGET_URL=${TEST_URL}
-        -e TOTAL_USERS=10
-        -v $(pwd)/output:/app/output
-        ghostwebsurfer:test
-  artifacts:
-    paths:
-      - output/output-log.txt
-    expire_in: 1 week
+  image: { name: ghcr.io/fbtravi/ghostwebsurfer:latest, entrypoint: [''] }
+  script: node /app/bin/cli.js --url "$STAGING_URL" --users 5 --max-p95 3000 --format json,html --output output
+  artifacts: { paths: [output/], when: always }
 ```
 
-## Building for Production
+This repository's own [CI workflow](.github/workflows/ci.yml) builds the image and smoke-tests it against a local mock
+server. Pushing a `vX.Y.Z` tag runs the [release workflow](.github/workflows/release.yml), which publishes
+`ghcr.io/fbtravi/ghostwebsurfer:{version,major.minor,latest}`. `make docker-push` does the same manually.
 
-### Optimization Tips
+## Network throttling
 
-1. **Multi-stage builds** (already implemented)
-2. **Layer caching**: Order Dockerfile to maximize cache hits
-3. **Minimize image size**: Use `.dockerignore`
-
-### Publishing to Registry
-
-```bash
-# Tag image
-docker tag ghostwebsurfer:latest yourusername/ghostwebsurfer:latest
-docker tag ghostwebsurfer:latest yourusername/ghostwebsurfer:v1.0.0
-
-# Push to Docker Hub
-docker push yourusername/ghostwebsurfer:latest
-docker push yourusername/ghostwebsurfer:v1.0.0
-
-# Pull and run
-docker pull yourusername/ghostwebsurfer:latest
-docker run --rm yourusername/ghostwebsurfer:latest
-```
-
-## Advanced Usage
-
-### Running Multiple Tests in Parallel
-
-```bash
-# Run multiple targets simultaneously
-docker-compose up --scale ghostwebsurfer=3
-```
-
-### Custom Browser Configuration
-
-Mount a custom config file:
-
-```bash
-docker run --rm \
-  -v $(pwd)/custom-config.js:/app/config.js \
-  ghostwebsurfer:latest
-```
-
-### Debugging
-
-Run with Node.js debug mode:
-
-```bash
-docker run --rm -it \
-  -p 9229:9229 \
-  --entrypoint node \
-  ghostwebsurfer:latest \
-  --inspect-brk=0.0.0.0:9229 simulate-users.js
-```
-
-### Network Throttling
-
-Use Docker's built-in network throttling:
-
-```bash
-docker run --rm \
-  --network slow-network \
-  ghostwebsurfer:latest
-
-# Create slow network
-docker network create \
-  --opt com.docker.network.bridge.enable_icc=false \
-  slow-network
-```
-
-## Security Considerations
-
-1. **Run as non-root**: Container runs as `pwuser` by default
-2. **No privileged mode**: Uses `seccomp=unconfined` only for Chromium
-3. **Read-only filesystem**: Consider adding `--read-only` flag
-4. **Resource limits**: Prevents resource exhaustion
-
-## Additional Resources
-
-- [Playwright Docker Documentation](https://playwright.dev/docs/docker)
-- [Docker Compose Documentation](https://docs.docker.com/compose/)
-- [Docker Security Best Practices](https://docs.docker.com/engine/security/)
+Use the built-in profiles instead of container traffic shaping: `--network slow-3g|fast-3g|4g` and `--cpu-slowdown 4`
+(Chromium only).

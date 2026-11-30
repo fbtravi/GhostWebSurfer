@@ -1,472 +1,312 @@
 # 👻 GhostWebSurfer
 
-**A powerful browser automation tool for load testing and performance analysis**
+**Simulate concurrent real-browser users against a URL and measure how your site performs.**
 
-GhostWebSurfer simulates multiple concurrent users accessing websites using real browser instances (Playwright). Unlike simple HTTP clients, it executes JavaScript, follows redirects, loads all resources, and captures detailed performance metrics just like real users browsing your site.
+GhostWebSurfer drives real browser instances (Playwright) instead of plain HTTP clients: JavaScript runs, redirects
+are followed, every resource is loaded and the metrics a real visitor would experience are captured.
 
-[![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D16-brightgreen)](https://nodejs.org/)
-[![Playwright](https://img.shields.io/badge/Playwright-1.44.0-45ba4b)](https://playwright.dev/)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](http://makeapullrequest.com)
+[![CI](https://github.com/fbtravi/GhostWebSurfer/actions/workflows/ci.yml/badge.svg)](https://github.com/fbtravi/GhostWebSurfer/actions/workflows/ci.yml)
+[![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](LICENSE)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20-brightgreen)](https://nodejs.org/)
+[![Playwright](https://img.shields.io/badge/Playwright-1.63.0-45ba4b)](https://playwright.dev/)
 
----
-
-## 📸 Screenshots
-
-### Dashboard Mode
-The interactive terminal dashboard provides real-time metrics and visualizations:
-- **Response Time Chart**: Tracks load times for each simulated user
-- **Request Statistics**: Live stats including success rate and average response times
-- **Event Log**: Real-time log of all simulation events
-- **Top Domains**: Most frequently accessed domains
-- **Slowest Requests**: Performance bottlenecks identified automatically
-
-### File Mode
-Generates comprehensive logs with:
-- Individual user session details
-- All network requests sorted by duration
-- Performance summary with aggregated statistics
-- Top slowest requests and most accessed domains
+> ⚠️ **Responsible use** – GhostWebSurfer generates real traffic. Only run it against systems you own or are
+> explicitly authorised to test. Load-testing third-party sites without permission may be illegal and can harm others.
+> Features such as `--stealth` exist for testing your own bot-protection rules, not for evading someone else's.
 
 ---
 
 ## ✨ Features
 
-- 🌐 **Real Browser Simulation** - Uses Playwright to load pages with full JavaScript execution
-- 📊 **Interactive Dashboard** - Beautiful terminal UI with real-time metrics and statistics
-- 🎯 **Concurrent User Simulation** - Control the number of simultaneous users with configurable concurrency
-- 📈 **Performance Metrics** - Captures response times for all network requests
-- 🔍 **Resource Analysis** - Identifies slowest requests and most accessed domains
-- 📝 **Detailed Logging** - Comprehensive logs of all requests and their performance
-- ⚙️ **Flexible Configuration** - Configure via config file or environment variables
-- 🚀 **Easy Setup** - Makefile handles all dependencies automatically
+- 🌐 **Real browsers** – Chromium, Firefox or WebKit with full JavaScript execution.
+- 🎯 **Concurrent users** – users, concurrency, ramp-up, think time, repetitions or fixed duration.
+- 🧭 **Scenarios** – several URLs, weighted selection and scripted steps (click, fill, press, scroll, wait).
+- 📈 **Rich metrics** – page load, TTFB, FCP, LCP, CLS, percentiles (p90/p95/p99), error rate and types, status codes, bytes.
+- 🧾 **Reports** – text log, JSON, CSV and HTML, timestamped per run, plus run-to-run baseline comparison.
+- 🚦 **CI friendly** – SLO thresholds change the exit code; JSON mode prints the report on stdout.
+- 🖥️ **Interactive dashboard** – live terminal UI (blessed).
+- 🌍 **Emulation** – 3G/4G network profiles, CPU slowdown, devices, viewport, headers, cookies, basic auth, proxy.
+- 📤 **Metrics export** – StatsD, Prometheus Pushgateway, InfluxDB.
+- 🐳 **Docker** – matching Playwright image, helper script, compose file.
 
 ---
 
-## 📋 What It Does
+## 🚀 Quick start
 
-- ✅ Accesses target URLs with a real browser engine (Chromium)
-- ✅ Executes all JavaScript just like Chrome would
-- ✅ Captures **all network requests** made during page load
-- ✅ Measures individual request durations and total load times
-- ✅ Simulates concurrent users with configurable limits
-- ✅ Provides real-time progress visualization
-- ✅ Generates detailed performance reports
-- ✅ Identifies performance bottlenecks and slow resources
+### Local
 
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-**Choose one of the following methods:**
-
-#### Option 1: Docker (Recommended)
-
-- **Docker**: Version 20.10+
-- **Docker Compose**: Version 2.0+
-- No other dependencies needed!
-
-#### Option 2: Local Installation
-
-- **macOS**: Homebrew (will be used to install Node.js if needed)
-- **Linux**: apt-get (for Debian/Ubuntu)
-- **Node.js**: Version 16 or higher (will be installed automatically if missing)
-
----
-
-### 🐳 Running with Docker (Easiest)
-
-Docker is the **recommended** way to run GhostWebSurfer as it handles all dependencies automatically.
-
-> 📚 **For detailed Docker documentation, see [DOCKER.md](DOCKER.md)**
-
-#### Quick Start with Docker
+Requires **Node.js 20+** (`nvm use` reads `.nvmrc`).
 
 ```bash
-# Clone the repository
-git clone <your-repo-url>
+git clone https://github.com/fbtravi/GhostWebSurfer.git
 cd GhostWebSurfer
+npm ci
+npm run setup        # downloads Chromium (+ system dependencies, may need sudo on Linux)
 
-# Build and run with Docker Compose
-make docker-run
-
-# Or build and run dashboard mode
-make docker-dashboard
-
-# Or use docker-compose directly
-docker-compose up
+npx ghost-web-surfer --url https://your-site.example --users 10 --concurrency 5
+# or:  make run ARGS="--url https://your-site.example --users 10"
+# or:  node bin/cli.js --help
 ```
 
-#### Docker Compose Examples
+### Docker
 
 ```bash
-# Run with environment variables
-TARGET_URL=https://example.com TOTAL_USERS=10 docker-compose up
-
-# Run in dashboard mode
-docker-compose --profile dashboard up ghostwebsurfer-dashboard
-
-# Run with custom .env file
-cp .env.docker .env
-# Edit .env with your settings
-docker-compose --env-file .env up
-
-# Run in detached mode (background)
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Stop and remove containers
-docker-compose down
+./docker-run.sh -u https://your-site.example -n 10 -c 5
+# everything after "--" goes to the CLI:
+./docker-run.sh -u https://your-site.example -- --format json,html --max-p95 3000
 ```
 
-#### Docker Run Examples
-
-```bash
-# Run directly with docker run
-docker run --rm \
-  --security-opt seccomp=unconfined \
-  --shm-size=2gb \
-  -e TARGET_URL=https://example.com \
-  -e TOTAL_USERS=10 \
-  -e CONCURRENCY=5 \
-  -v $(pwd)/output:/app/output \
-  ghostwebsurfer:latest
-
-# Dashboard mode (interactive)
-docker run --rm -it \
-  --security-opt seccomp=unconfined \
-  --shm-size=2gb \
-  -e TARGET_URL=https://example.com \
-  -e OUTPUT_MODE=dashboard \
-  ghostwebsurfer:latest
-```
-
-#### Docker Helper Script
-
-The `docker-run.sh` script provides a convenient way to run simulations:
-
-```bash
-# Basic usage
-./docker-run.sh -u https://example.com -n 10
-
-# With dashboard mode
-./docker-run.sh -d -u https://example.com
-
-# Custom output directory
-./docker-run.sh -u https://example.com -o ./my-results
-
-# Full options
-./docker-run.sh -u https://example.com -n 20 -c 5 -o ./results
-
-# View help
-./docker-run.sh --help
-```
-
----
-
-### Installation & Running (Local)
-
-The easiest way to run GhostWebSurfer is using the provided Makefile:
-
-```bash
-# Clone the repository
-git clone <your-repo-url>
-cd GhostWebSurfer
-
-# Run with file logging (default)
-make run
-
-# Run with interactive dashboard
-make dashboard
-```
-
-The Makefile will automatically:
-1. Check for Node.js and install it if missing
-2. Install all npm dependencies
-3. Install Playwright browsers
-4. Run the simulation
-
-### Manual Installation
-
-If you prefer to install dependencies manually:
-
-```bash
-# Install dependencies
-npm install
-
-# Install Playwright browsers
-npx playwright install
-
-# Run the script
-node simulate-users.js
-
-# Or with dashboard mode
-OUTPUT_MODE=dashboard node simulate-users.js
-```
+See [DOCKER.md](DOCKER.md) for compose, security options, CI examples and troubleshooting.
 
 ---
 
 ## ⚙️ Configuration
 
-Configure the simulation by editing [`config.js`](config.js) or using environment variables:
+Every setting is resolved as **CLI flag > environment variable > default**. `0` and `false` are valid values; invalid
+values fail with a clear message and exit code `2`. Copy [`.env.example`](.env.example) to start with environment variables
+(`node --env-file=.env bin/cli.js`). Run `ghost-web-surfer --help` for the complete flag list.
 
-### Using Environment Variables
+| Environment variable          | Flag                    | Default                                | Description                                                             |
+| ----------------------------- | ----------------------- | -------------------------------------- | ----------------------------------------------------------------------- |
+| `TARGET_URL`                  | `-u, --url`             | `https://google.com/`                  | URL(s) to visit; repeat the flag or comma-separate for several          |
+| `SCENARIO_FILE`               | `--scenario`            | –                                      | JSON scenario file (see below)                                          |
+| `TOTAL_USERS`                 | `-n, --users`           | `5`                                    | Number of simulated users                                               |
+| `CONCURRENCY`                 | `-c, --concurrency`     | `5`                                    | Users running at once                                                   |
+| `ITERATIONS`                  | `--iterations`          | `1`                                    | Sessions per user                                                       |
+| `DURATION_SECONDS`            | `--duration`            | `0`                                    | Keep every user looping for N seconds (overrides `ITERATIONS`)          |
+| `RAMP_UP_SECONDS`             | `--ramp-up`             | `0`                                    | Spread user start times over N seconds                                  |
+| `THINK_TIME_MS`               | `--think-time`          | `0`                                    | Random pause between steps/iterations: `500` or `500-1500`              |
+| `WAIT_MS`                     | `-w, --wait`            | `2000`                                 | Extra wait after the page loaded (reported as _settle time_)            |
+| `PAGE_LOAD_TIMEOUT_MS`        | `-t, --timeout`         | `60000`                                | Navigation/step timeout                                                 |
+| `OUTPUT_MODE`                 | `-m, --mode`            | `file`                                 | `file`, `dashboard`, `quiet` or `json` (`-d`/`-q` are shortcuts)        |
+| `OUTPUT_DIR`                  | `-o, --output`          | `output`                               | Directory for logs and reports                                          |
+| `LOG_FILE`                    | `--log-file`            | `<dir>/ghostwebsurfer-<timestamp>.log` | Exact log path (disables the timestamped name)                          |
+| `REPORT_FORMAT`               | `--format`              | –                                      | Extra reports next to the log: `json,csv,html`                          |
+| `LOG_URL_MAX_LENGTH`          | –                       | `0`                                    | Truncate URLs in the log (0 = never)                                    |
+| `EXCLUDE_RESOURCE_TYPES`      | `--exclude-type`        | `xhr,fetch,other`                      | Resource types ignored by slowest-request lists (`none` = no filter)    |
+| `BROWSER`                     | `--browser`             | `chromium`                             | `chromium`, `firefox`, `webkit`                                         |
+| `HEADLESS`                    | `--headed`              | `true`                                 | Show the browser window with `--headed`                                 |
+| `BROWSER_INSTANCES`           | `--browser-instances`   | `1`                                    | Browser processes users are spread over                                 |
+| `BROWSER_ARGS`                | `--browser-arg`         | –                                      | Extra launch arguments (repeatable)                                     |
+| `BROWSER_RETRIES`             | `--retries`             | `1`                                    | Retries of a session after a browser crash                              |
+| `PROXY` / `HTTP_PROXY`        | `--proxy`               | –                                      | Proxy URL (credentials allowed)                                         |
+| `IGNORE_HTTPS_ERRORS`         | `--ignore-https-errors` | `false`                                | Accept invalid TLS certificates                                         |
+| `NETWORK_PROFILE`             | `--network`             | `none`                                 | `slow-3g`, `fast-3g`, `4g` (Chromium)                                   |
+| `CPU_SLOWDOWN`                | `--cpu-slowdown`        | `1`                                    | CPU throttling factor, e.g. `4` (Chromium)                              |
+| `DEVICE`                      | `--device`              | –                                      | Playwright device, e.g. `iPhone 13`                                     |
+| `VIEWPORT`                    | `--viewport`            | `1920x1080`                            | Viewport size                                                           |
+| `USER_AGENT`                  | `--user-agent`          | browser default                        | Custom User-Agent                                                       |
+| `EXTRA_HEADERS`               | `--header "K: V"`       | –                                      | Extra request headers (env: JSON object)                                |
+| `COOKIES`                     | `--cookie "k=v"`        | –                                      | Cookies for the target (env: `a=b; c=d` or JSON array)                  |
+| `BASIC_AUTH`                  | `--basic-auth`          | –                                      | `user:password`                                                         |
+| `DISABLE_CACHE`               | `--no-cache`            | `false`                                | Send `Cache-Control`/`Pragma`/`Expires` on every request (opt-in)       |
+| `STEALTH`                     | `--stealth`             | `false`                                | Hide automation hints (opt-in; the UA matches the real browser version) |
+| `COLLECT_WEB_VITALS`          | `--no-web-vitals`       | `true`                                 | Collect FCP/LCP/CLS                                                     |
+| `FAIL_ON_HTTP_STATUS`         | `--fail-on-status`      | `400`                                  | Main-document status counted as failure (`0` disables)                  |
+| `MAX_ERROR_RATE`              | `--max-error-rate`      | `0`                                    | Allowed % of failed users before the exit code is non-zero              |
+| `MAX_P95_MS`                  | `--max-p95`             | –                                      | Maximum p95 page load time                                              |
+| `BASELINE_FILE`               | `--baseline`            | –                                      | Previous JSON report to compare with                                    |
+| `MAX_REGRESSION_PERCENT`      | `--max-regression`      | –                                      | Maximum p95 regression vs the baseline                                  |
+| `STATSD_ADDR`                 | `--statsd`              | –                                      | `host:port` for StatsD (UDP)                                            |
+| `PUSHGATEWAY_URL`             | `--pushgateway`         | –                                      | Prometheus Pushgateway base URL                                         |
+| `INFLUX_URL` / `INFLUX_TOKEN` | `--influx-url`          | –                                      | InfluxDB v2 write URL and token (token via environment only)            |
+| `NETWORK_IDLE_TIMEOUT_MS`     | –                       | `15000`                                | Max wait for network idle after load                                    |
+| `SETTLE_BUFFER_MS`            | –                       | `500`                                  | Buffer so late `requestfinished` events are recorded                    |
+| `TOP_N` / `CHART_WINDOW`      | –                       | `10` / `50`                            | Size of top lists / dashboard chart window                              |
 
-Copy the example file and modify as needed:
-```bash
-cp .env.example .env
-# Edit .env with your preferred settings
+Secrets (basic auth, header and cookie values, proxy credentials, `INFLUX_TOKEN`, `fill` values) are never printed or
+written to reports.
+
+### Scenarios
+
+```json
+{
+  "scenarios": [
+    "https://example.com/",
+    {
+      "name": "search",
+      "url": "https://example.com/",
+      "weight": 3,
+      "steps": [
+        { "action": "fill", "selector": "#q", "value": "ghost" },
+        { "action": "press", "selector": "#q", "key": "Enter" },
+        { "action": "waitForSelector", "selector": ".results" },
+        { "action": "scroll", "y": "bottom" }
+      ]
+    }
+  ]
+}
 ```
 
-### Configuration Options
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `TARGET_URL` | `https://google.com/` | URL to test |
-| `TOTAL_USERS` | `5` | Total number of users to simulate |
-| `CONCURRENCY` | `5` | Maximum concurrent users |
-| `WAIT_MS` | `2000` | Additional wait time after page load (ms) |
-| `LOG_FILE` | `output-log.txt` | Output log file name |
-| `PAGE_LOAD_TIMEOUT_MS` | `60000` | Page load timeout in milliseconds |
-| `OUTPUT_MODE` | `file` | Output mode: `file` or `dashboard` |
-| `EXCLUDE_RESOURCE_TYPES` | `['xhr', 'fetch', 'other']` | Resource types to exclude from analysis |
-
-### Examples
-
-```bash
-# Test a different URL with 10 concurrent users
-TARGET_URL=https://example.com TOTAL_USERS=10 make run
-
-# Run with dashboard and custom concurrency
-CONCURRENCY=3 make dashboard
-
-# Change log file name
-LOG_FILE=my-test-results.txt make run
-```
+Actions: `goto`, `click`, `fill`, `press`, `scroll`, `wait`, `waitForSelector`. The first `goto` (implicit when `url` is
+set) is the measured navigation. Each user picks a scenario by weight on every iteration.
 
 ---
 
-## 📊 Output Modes
+## 📊 Output
 
-### File Mode (Default)
+| Mode        | What you get                                                                 |
+| ----------- | ---------------------------------------------------------------------------- |
+| `file`      | progress bar, timestamped text log, summary on the console                   |
+| `dashboard` | live terminal UI; `q`/`Esc` quits; the summary is printed after leaving      |
+| `quiet`     | no console output (warnings/errors on stderr); still writes the log          |
+| `json`      | only the JSON report on stdout (diagnostics on stderr) – ideal for pipelines |
 
-Generates a detailed log file with:
-- Individual user results with load times
-- All captured requests sorted by duration
-- Overall simulation summary
-- Top 10 slowest requests
-- Top 10 most accessed domains
+`--format json,csv,html` additionally writes `ghostwebsurfer-<timestamp>.{json,csv,html}` next to the log.
 
-```bash
-make run
-# or
-node simulate-users.js
-```
+![Dashboard](image.png)
 
-### Dashboard Mode
+### Exit codes
 
-Displays an interactive terminal dashboard with:
-- Real-time response time chart
-- Live request statistics
-- Event log
-- Top accessed domains
-- Slowest requests table
-- Configuration summary
+| Code      | Meaning                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `0`       | Finished and all thresholds passed                                                          |
+| `1`       | A threshold was violated (including any failed user by default) or a fatal error occurred   |
+| `2`       | Invalid configuration                                                                       |
+| `130/143` | Interrupted by `SIGINT`/`SIGTERM` – browsers are closed and the partial results are written |
 
-```bash
-make dashboard
-# or
-OUTPUT_MODE=dashboard node simulate-users.js
-```
+### Metrics glossary
 
-![alt text](image.png)
+| Metric                     | Meaning                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Page load** (`loadTime`) | Real navigation time: start of navigation until the `load` event finished (`PerformanceNavigationTiming`). Excludes every artificial wait.              |
+| **TTFB**                   | Time until the first byte of the main document.                                                                                                         |
+| **Settle time**            | Time spent _after_ the load event waiting for network idle, `WAIT_MS` and the settle buffer. Not part of load time.                                     |
+| **Session total**          | Wall-clock duration of the whole session (load + settle + scripted steps + think time).                                                                 |
+| **FCP / LCP / CLS**        | First/Largest Contentful Paint and Cumulative Layout Shift (Chromium for LCP/CLS).                                                                      |
+| **Request duration**       | `request.timing().responseEnd` – time from request start to the last response byte; wall-clock fallback when the browser gives no timing.               |
+| **Error rate**             | Failed sessions / all sessions. A session fails on navigation errors, timeouts, main-document status >= `FAIL_ON_HTTP_STATUS` or failed scripted steps. |
+| **Failed request**         | Network-level failure of a sub-request (reason recorded); sub-requests with HTTP >= 400 are counted separately and do **not** fail the session.         |
+| **p90/p95/p99**            | Nearest-rank percentiles over successful sessions.                                                                                                      |
 
-Press `q` or `Esc` to exit the dashboard.
+### Sample log
 
----
-
-## 📁 Project Structure
-
-```
-GhostWebSurfer/
-├── simulate-users.js       # Main entry point
-├── simulator.js            # User simulation logic
-├── config.js              # Configuration settings
-├── logger.js              # File logging handler
-├── dashboard.js           # Interactive dashboard UI
-├── analysis.js            # Statistics collection
-├── package.json           # Node.js dependencies
-├── Makefile              # Build and run automation
-├── Dockerfile            # Docker container definition
-├── docker-compose.yml    # Docker Compose configuration
-├── docker-run.sh         # Docker helper script
-├── .dockerignore         # Docker ignore patterns
-├── .env.example          # Environment variables template
-├── .env.docker           # Docker environment template
-└── README.md             # This file
-```
-
----
-
-## 🎯 Use Cases
-
-- **Load Testing**: Simulate realistic user traffic to test server capacity
-- **Performance Analysis**: Identify slow resources and bottlenecks
-- **SEO Auditing**: Verify page load times and resource loading
-- **CI/CD Integration**: Automate performance testing in your pipeline
-- **Web Development**: Monitor how code changes affect page performance
-
----
-
-## 📈 Sample Output
-
-### File Mode Log
-```
---- User 1 ---
-URL: https://example.com
-Total Load Time: 2.451s
-Captured Requests (47):
-  - [1.234s] https://example.com/main.js
-  - [0.987s] https://cdn.example.com/image.png
-  ...
+```text
+--- User 3 (iteration 1) @ 2026-11-30T23:20:06.009Z ---
+URL: http://example.com/
+Status: 200
+Page Load Time: 0.534s (TTFB 9ms, DOMContentLoaded 534ms)
+Settle Time: 1.010s (waits after load, not part of load time)
+Total Session Time: 1.751s
+Web Vitals: FCP 44ms, LCP 44ms, CLS 0.000
+Captured Requests (3):
+  - [0.510s] 200 http://example.com/delayed.js
+  - [0.010s] 404 http://example.com/missing.png
+  - [0.009s] 200 http://example.com/
 
 --- Simulation Summary ---
-Total Duration: 15.32s
+Total Duration: 2.06s
+
 Overall Stats:
-  - Successes      : 5
-  - Errors         : 0
-  - Total Requests : 235
-  - Avg Reqs/User  : 47.0
-  - Avg Time/User  : 2.45s
+  - Successes      : 3
+  - Errors         : 0 (0.00%)
+  - Total Requests : 9 (failed: 0, HTTP >= 400: 3)
+  - Transferred    : 1.9 KB
+  - Avg Reqs/User  : 3.00
+  - Avg Time/User  : 0.54s
+
+Timings (ms):
+  metric              min  median    mean     p90     p95     p99     max
+  Page load           535     535     535     536     536     536     536
+  TTFB                  9       9       9      10      10      10      10
+  FCP                  44      48      47      48      48      48      48
+  ...
 ```
+
+---
+
+## 🚦 Using it in CI
+
+```bash
+ghost-web-surfer --url https://staging.example.com --users 5 --max-p95 3000 --max-error-rate 5 \
+  --format json,html --output reports
+# non-zero exit code when the SLOs are violated
+
+# compare with the previous run and fail on a >20% p95 regression
+ghost-web-surfer --url https://staging.example.com --baseline reports/baseline.json --max-regression 20
+```
+
+Metrics can be exported after each run to build dashboards over time: `--statsd localhost:8125`,
+`--pushgateway http://localhost:9091` or `--influx-url "http://localhost:8086/api/v2/write?org=o&bucket=b"` (with `INFLUX_TOKEN`).
+
+---
+
+## ⚠️ Accuracy notes
+
+- **The load generator is a bottleneck too.** Each user is a browser context; with high `CONCURRENCY` the local CPU skews
+  timings. GhostWebSurfer warns when `CONCURRENCY` is more than twice the CPU cores, samples CPU/memory during the run
+  (see the summary and JSON `resources`) and lets you spread users over `--browser-instances`. For large loads use several machines or a dedicated load-testing tool such as k6.
+- Every user gets a fresh browser context (empty cache, cookies, storage); service workers are blocked so cached
+  responses do not hide network timings.
+- Cache-busting headers are **off** by default because they change server behaviour and can trigger CORS pre-flights.
+- Throttling and LCP/CLS are Chromium features.
+
+---
+
+## 📁 Project structure
+
+```text
+GhostWebSurfer/
+├── bin/cli.js               # thin executable entrypoint (ghost-web-surfer)
+├── src/
+│   ├── cli.js               # argument handling, signals, exit codes
+│   ├── config.js            # flags/env parsing, validation, redaction
+│   ├── runner.js            # orchestration: users, ramp-up, retries, shutdown
+│   ├── simulator.js         # one user session (timings, requests, vitals, steps)
+│   ├── context-options.js   # browser context options (UA, viewport, device)
+│   ├── browser-pool.js      # browser launch/relaunch, proxy, multiple instances
+│   ├── scenarios.js         # scenario file parsing and weighted selection
+│   ├── throttling.js        # network/CPU profiles (CDP)
+│   ├── stats-collector.js   # aggregation, percentiles, bounded top-N
+│   ├── errors.js            # error classification
+│   ├── reports.js           # summary text, JSON/CSV/HTML reports
+│   ├── thresholds.js        # SLO evaluation and baseline comparison
+│   ├── metrics-export.js    # StatsD / Pushgateway / InfluxDB
+│   ├── resource-monitor.js  # load-generator CPU/memory sampling
+│   ├── logger.js            # text log writer
+│   ├── output-handlers.js   # file | quiet | json | dashboard handlers
+│   └── dashboard.js         # blessed terminal UI
+├── test/                    # node:test unit + integration tests (local mock server)
+├── docker/seccomp_profile.json
+├── Dockerfile, docker-compose.yml, docker-run.sh, Makefile
+├── .env.example
+└── CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, LICENSE
+```
+
+The library API (`require('ghost-web-surfer')`) exports `loadConfig`, `runSimulation`, `simulateUser`, `StatsCollector` and friends.
+Shared result shapes (`UserResult`, `RequestInfo`) are documented with JSDoc in [`src/simulator.js`](src/simulator.js).
 
 ---
 
 ## 🛠️ Troubleshooting
 
-### Playwright Installation Issues
-```bash
-# Manually install Playwright browsers
-npx playwright install --with-deps
-```
-
-### Node.js Version Issues
-Make sure you're using Node.js 16 or higher:
-```bash
-node --version
-```
-
-### Permission Issues (Linux)
-Some systems may require sudo for browser installation:
-```bash
-sudo npx playwright install --with-deps
-```
-
-### Timeout Errors
-If pages are timing out, increase the timeout:
-```bash
-PAGE_LOAD_TIMEOUT_MS=120000 make run
-```
-
-### High Memory Usage
-Reduce concurrency if you experience memory issues:
-```bash
-CONCURRENCY=2 make run
-```
-
-### Docker Issues
-
-**Chromium crashes in Docker:**
-```bash
-# Increase shared memory
-docker run --shm-size=2gb ...
-
-# Or use host IPC
-docker run --ipc=host ...
-```
-
-**Permission issues with output directory:**
-```bash
-# Ensure output directory exists and is writable
-mkdir -p ./output
-chmod 777 ./output
-```
-
-**Container exits immediately:**
-```bash
-# Check logs
-docker-compose logs
-
-# Run interactively to see errors
-docker run --rm -it ghostwebsurfer:latest
-```
+| Problem                                   | Fix                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| `Could not launch chromium`               | Run `npm run setup` (browsers are no longer downloaded by `npm install`).            |
+| `Executable doesn't exist` in Docker      | Rebuild the image; its Playwright tag must match `package.json`.                     |
+| Timeouts                                  | Increase `--timeout`, check the network or reduce `--concurrency`.                   |
+| High memory/CPU, noisy timings            | Lower `--concurrency` or use several machines/`--browser-instances`.                 |
+| Permission errors writing output (Docker) | Run as your user: `--user "$(id -u):$(id -g)"` or use `docker-run.sh`.               |
+| Sites block the traffic                   | Use only on systems you control; `--stealth` and a custom `--user-agent` are opt-in. |
 
 ---
 
-## ❓ FAQ
+## 🧪 Development
 
-**Q: What's the difference between GhostWebSurfer and other load testing tools?**  
-A: GhostWebSurfer uses real browsers (via Playwright) instead of simple HTTP clients. This means it executes JavaScript, loads all resources, and behaves exactly like real users, providing more accurate performance metrics.
-
-**Q: Can I run this in CI/CD pipelines?**  
-A: Yes! GhostWebSurfer works great in CI/CD environments. The Docker image is perfect for CI/CD as it includes all dependencies. Use the file output mode and check the logs for performance regressions.
-
-**Q: Why Docker instead of npm install?**  
-A: Docker provides a consistent environment with all Playwright dependencies pre-installed, eliminating "works on my machine" issues. It's especially useful in CI/CD pipelines and when running on different operating systems.
-
-**Q: How do I test authenticated pages?**  
-A: You can modify the `simulator.js` file to add authentication logic before navigating to the target URL. Check the Playwright documentation for authentication examples.
-
-**Q: Does it work with single-page applications (SPAs)?**  
-A: Absolutely! Since it uses a real browser, it handles SPAs, React, Vue, Angular, and any other framework that relies on JavaScript.
-
-**Q: Can I use this for production load testing?**  
-A: While GhostWebSurfer is great for performance analysis and moderate load testing, consider dedicated load testing tools (like k6 or Artillery) for high-volume production load tests.
-
----
-
-## 🧹 Cleanup
-
-Remove all generated files and dependencies:
 ```bash
-make clean
+npm test          # unit + integration tests (needs `npm run setup` once)
+npm run lint      # ESLint
+npm run format    # Prettier
 ```
 
----
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
 
-## �️ Tech Stack
+## 📝 License
 
-- **[Node.js](https://nodejs.org/)** - JavaScript runtime
-- **[Playwright](https://playwright.dev/)** - Browser automation framework
-- **[blessed](https://github.com/chjj/blessed)** - Terminal UI library for interactive dashboard
-- **[blessed-contrib](https://github.com/yaronn/blessed-contrib)** - Terminal charts and widgets
-- **[cli-progress](https://github.com/npkgz/cli-progress)** - Elegant progress bars
-- **[p-limit](https://github.com/sindresorhus/p-limit)** - Concurrency control
+[ISC](LICENSE)
 
 ---
 
-## �📝 License
-
-ISC License - See [LICENSE](LICENSE) file for details
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit issues or pull requests.
-
----
-
-## 🔗 Related Projects
-
-- [Playwright](https://playwright.dev/) - Browser automation framework
-- [blessed](https://github.com/chjj/blessed) - Terminal UI library
-- [cli-progress](https://github.com/npkgz/cli-progress) - Progress bar library
-
----
-
-**Made with ❤️ for performance testing and web analysis**
+**Tech stack:** [Node.js](https://nodejs.org/), [Playwright](https://playwright.dev/), [blessed](https://github.com/chjj/blessed) /
+[blessed-contrib](https://github.com/yaronn/blessed-contrib) (dashboard, isolated behind the output-handler interface),
+[cli-progress](https://github.com/npkgz/cli-progress), [p-limit](https://github.com/sindresorhus/p-limit).
