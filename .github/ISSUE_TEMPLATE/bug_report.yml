@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect and what did you get instead?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command / configuration
+      description: The exact command line and environment variables (remove secrets).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or log excerpt
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: GhostWebSurfer version
+      placeholder: 'ghost-web-surfer --version'
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Node.js version, Docker or local
+      placeholder: 'macOS 15, Node 22, local'
+    validations:
+      required: true

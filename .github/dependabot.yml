@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-tooling:
+        dependency-type: development
+    ignore:
+      # Playwright is pinned exactly and must move together with the Docker base image tag.
+      - dependency-name: playwright
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Bumped manually together with the "playwright" npm version (see Dockerfile).
+      - dependency-name: mcr.microsoft.com/playwright
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

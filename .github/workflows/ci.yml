@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint and test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ghostwebsurfer:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start local mock server
+        run: |
+          python3 -m http.server 8080 --directory test/fixtures/site &
+          sleep 2
+          curl --fail --silent http://127.0.0.1:8080/ > /dev/null
+      - name: Smoke test against the mock server
+        run: |
+          docker run --rm --network host --ipc=host \
+            --security-opt seccomp=docker/seccomp_profile.json \
+            ghostwebsurfer:test \
+            --url http://127.0.0.1:8080/ --users 2 --concurrency 2 --wait 0 --mode json > report.json
+          jq -e '.overall.successCount == 2 and .overall.errorCount == 0 and .thresholds.passed' report.json
