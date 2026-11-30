@@ -158,3 +158,8 @@ test('exportMetrics pushes to a Pushgateway and reports failures without throwin
   assert.match(failed[0].error, /HTTP 500/);
   server.close();
 });
+
+test('Logger fails fast with a clear message when the log file cannot be written', () => {
+  const Logger = require('../src/logger');
+  assert.throws(() => new Logger({ LOG_FILE: '/dev/null/nope/out.log' }), /Cannot write the log file .*Check the permissions/);
+});

@@ -61,8 +61,19 @@ function formatUserEntry(result, { maxUrl = 0 } = {}) {
 class Logger {
   constructor(config) {
     this.config = config;
-    fs.mkdirSync(path.dirname(config.LOG_FILE), { recursive: true });
-    this.logStream = fs.createWriteStream(config.LOG_FILE, { flags: 'w' });
+    // Open synchronously so an unwritable output directory fails fast with a clear message.
+    let fd;
+    try {
+      fs.mkdirSync(path.dirname(config.LOG_FILE), { recursive: true });
+      fd = fs.openSync(config.LOG_FILE, 'w');
+    } catch (error) {
+      throw new Error(`Cannot write the log file ${config.LOG_FILE}: ${error.message}. Check the permissions of the output directory.`);
+    }
+    this.logStream = fs.createWriteStream(null, { fd });
+    this.streamError = null;
+    this.logStream.on('error', (error) => {
+      this.streamError = error;
+    });
     this.closed = false;
   }
 
@@ -80,8 +91,8 @@ class Logger {
     if (this.closed) return Promise.resolve();
     this.closed = true;
     return new Promise((resolve, reject) => {
-      this.logStream.on('error', reject);
-      this.logStream.end(`\n${formatSummary(report)}\n`, resolve);
+      this.logStream.once('error', reject);
+      this.logStream.end(`\n${formatSummary(report)}\n`, () => (this.streamError ? reject(this.streamError) : resolve()));
     });
   }
 }

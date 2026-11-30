@@ -25,7 +25,9 @@ const result = (userId, error) => ({
   loadTime: 1500,
   error,
   errorType: error ? 'timeout' : undefined,
-  requests: [{ url: 'https://example.test/' + 'a'.repeat(300), resourceType: 'script', duration: 400, status: 200, failed: false, bytes: 10 }],
+  requests: [
+    { url: 'https://example.test/' + 'a'.repeat(300), resourceType: 'script', duration: 400, status: 200, failed: false, bytes: 10 },
+  ],
   navigation: {},
   vitals: {},
 });
