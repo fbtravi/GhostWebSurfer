@@ -5,6 +5,7 @@ node_modules/
 logs
 *.log
 output-log.txt
+log-saida.txt
 output/*
 !output/.gitkeep
 

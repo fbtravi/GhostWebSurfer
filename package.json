@@ -1,13 +1,28 @@
 {
   "name": "ghost-web-surfer",
   "version": "1.1.0",
-  "description": "A script to simulate multiple concurrent users accessing a URL using Playwright.",
-  "main": "simulate-users.js",
+  "description": "Simulate concurrent real-browser users against a URL with Playwright and collect performance metrics.",
+  "main": "src/index.js",
+  "bin": {
+    "ghost-web-surfer": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.3"
+  },
   "scripts": {
-    "start": "node simulate-users.js",
-    "dashboard": "OUTPUT_MODE=dashboard node simulate-users.js",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "postinstall": "npx playwright install --with-deps"
+    "start": "node bin/cli.js",
+    "dashboard": "node bin/cli.js --mode dashboard",
+    "setup": "playwright install --with-deps chromium",
+    "test": "node --test test/*.test.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "keywords": [
     "playwright",
@@ -15,13 +30,21 @@
     "automation",
     "simulator"
   ],
-  "author": "",
+  "author": "Felipe Travi <fbtravi@users.noreply.github.com>",
   "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fbtravi/GhostWebSurfer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fbtravi/GhostWebSurfer/issues"
+  },
+  "homepage": "https://github.com/fbtravi/GhostWebSurfer#readme",
   "dependencies": {
     "blessed": "^0.1.81",
     "blessed-contrib": "^4.11.0",
     "cli-progress": "^3.12.0",
-    "p-limit": "^4.0.0",
-    "playwright": "^1.44.0"
+    "p-limit": "^3.1.0",
+    "playwright": "1.53.2"
   }
 }
